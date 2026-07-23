@@ -1,0 +1,19 @@
+{
+  "name": "campaign-sender",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Send a personalized promotional email to 1M recipients, fast and exactly-once.",
+  "scripts": {
+    "generate": "tsx scripts/generate-recipients.ts",
+    "send": "tsx src/main.ts",
+    "test": "tsx --test tests/checkpoint.test.ts tests/pipeline.test.ts tests/e2e.test.ts",
+    "sweep": "tsx scripts/sweep.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

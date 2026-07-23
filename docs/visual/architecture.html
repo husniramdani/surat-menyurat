@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>campaign-sender · Architecture</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:        #f9f9f7;
+    --surface:     #fcfcfb;
+    --ink:         #0b0b0b;
+    --ink-2:       #52514e;
+    --muted:       #898781;
+    --grid:        #e1e0d9;
+    --baseline:    #c3c2b7;
+    --border:      rgba(11,11,11,0.10);
+    --series-1:    #2a78d6;
+    --series-1-wash: rgba(42,120,214,0.10);
+    --skip:        #9ec5f4;
+    --good:        #0ca30c;
+    --warning:     #fab219;
+    --critical:    #d03b3b;
+    --ease-out:    cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page:        #0d0d0d;
+      --surface:     #1a1a19;
+      --ink:         #ffffff;
+      --ink-2:       #c3c2b7;
+      --muted:       #898781;
+      --grid:        #2c2c2a;
+      --baseline:    #383835;
+      --border:      rgba(255,255,255,0.10);
+      --series-1:    #3987e5;
+      --series-1-wash: rgba(57,135,229,0.14);
+      --skip:        #1c5cab;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 56px 24px 96px; }
+  header h1 { font-size: 26px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p  { margin: 0; color: var(--ink-2); }
+  header .crumb { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+  section {
+    margin-top: 48px;
+    opacity: 0;
+    transform: translateY(8px);
+    animation: enter 300ms var(--ease-out) forwards;
+  }
+  header { opacity: 0; transform: translateY(8px); animation: enter 300ms var(--ease-out) forwards; }
+  section:nth-of-type(1) { animation-delay: 60ms; }
+  section:nth-of-type(2) { animation-delay: 120ms; }
+  section:nth-of-type(3) { animation-delay: 180ms; }
+  section:nth-of-type(4) { animation-delay: 240ms; }
+  @keyframes enter { to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    header, section { animation: fade 200ms ease forwards; transform: none; }
+    @keyframes fade { to { opacity: 1; } }
+  }
+  h2 { font-size: 18px; font-weight: 650; margin: 0 0 6px; }
+  .note { color: var(--ink-2); margin: 0 0 18px; max-width: 64ch; }
+  figure {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    overflow-x: auto;
+  }
+  figcaption { font-size: 13px; color: var(--muted); padding-top: 14px; }
+  svg { display: block; min-width: 640px; }
+  svg text { font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink); }
+  svg text.dim   { fill: var(--ink-2); font-size: 11.5px; }
+  svg text.tiny  { fill: var(--muted); font-size: 10.5px; }
+  svg text.mono  { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  .box   { fill: var(--surface); stroke: var(--baseline); rx: 8; }
+  .box-accent { fill: var(--series-1-wash); stroke: var(--series-1); rx: 8; }
+  .flow  { stroke: var(--baseline); stroke-width: 1.5; fill: none; }
+  .flow-accent { stroke: var(--series-1); stroke-width: 1.5; fill: none; }
+  .flow-warn   { stroke: var(--warning); stroke-width: 1.5; fill: none; }
+  .flow-bad    { stroke: var(--critical); stroke-width: 1.5; fill: none; }
+  .flow-good   { stroke: var(--good); stroke-width: 1.5; fill: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 14px; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  footer { margin-top: 56px; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--series-1); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="crumb">campaign-sender · visual documentation · 1 of 2</div>
+    <h1>Architecture</h1>
+    <p>How 1,000,000 personalized emails flow through one small pipeline — and why a crash can't cause duplicates.</p>
+  </header>
+
+  <!-- ======================= 1. SYSTEM FLOW ======================= -->
+  <section>
+    <h2>System flow</h2>
+    <p class="note">One streaming pass: the recipient file is never held in memory. Batches of
+    1,000 pass two gates — a semaphore bounding work in flight (our memory and sockets) and a
+    token bucket bounding request starts/sec (the provider's quota) — into the transport seam;
+    every outcome has exactly one path out.</p>
+    <figure>
+      <svg viewBox="0 0 840 340" role="img" aria-label="Pipeline flow diagram: CSV stream to batcher to semaphore to transport, with retry, reject and checkpoint branches">
+        <defs>
+          <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0.5 L7.5,4 L0,7.5" fill="none" stroke="context-stroke" stroke-width="1.4" stroke-linecap="round"/>
+          </marker>
+        </defs>
+
+        <!-- row of main boxes -->
+        <rect class="box" x="10"  y="60" width="118" height="56" rx="8"/>
+        <text x="69" y="84" text-anchor="middle">recipients.csv</text>
+        <text x="69" y="101" text-anchor="middle" class="tiny">1M rows · ~40 MB</text>
+
+        <rect class="box" x="178" y="60" width="118" height="56" rx="8"/>
+        <text x="237" y="84" text-anchor="middle">stream reader</text>
+        <text x="237" y="101" text-anchor="middle" class="tiny">line-by-line</text>
+
+        <rect class="box" x="346" y="60" width="118" height="56" rx="8"/>
+        <text x="405" y="84" text-anchor="middle">batcher</text>
+        <text x="405" y="101" text-anchor="middle" class="tiny">1,000 / batch</text>
+
+        <rect class="box" x="514" y="60" width="118" height="56" rx="8"/>
+        <text x="573" y="79" text-anchor="middle">two gates</text>
+        <text x="573" y="94" text-anchor="middle" class="tiny">semaphore · 20 in flight</text>
+        <text x="573" y="107" text-anchor="middle" class="tiny">token bucket · --rate req/s</text>
+
+        <rect class="box-accent" x="692" y="60" width="138" height="56" rx="8"/>
+        <text x="761" y="84" text-anchor="middle">Transport</text>
+        <text x="761" y="101" text-anchor="middle" class="tiny">dry-run · ESP bulk API</text>
+
+        <!-- main arrows -->
+        <path class="flow" d="M128 88 H176" marker-end="url(#arr)"/>
+        <path class="flow" d="M296 88 H344" marker-end="url(#arr)"/>
+        <path class="flow" d="M464 88 H512" marker-end="url(#arr)"/>
+        <path class="flow" d="M632 88 H690" marker-end="url(#arr)"/>
+
+        <!-- backpressure note -->
+        <path class="flow" d="M573 118 V145 H237 V118" stroke-dasharray="none" opacity="0.55" marker-end="url(#arr)"/>
+        <text x="405" y="139" text-anchor="middle" class="tiny">backpressure — a full semaphore pauses the file read</text>
+
+        <!-- three outcome branches from transport -->
+        <path class="flow-good" d="M755 116 C750 148, 740 170, 734 194" marker-end="url(#arr)"/>
+        <rect class="box" x="662" y="198" width="140" height="52" rx="8"/>
+        <text x="732" y="219" text-anchor="middle">✓ success</text>
+        <text x="732" y="236" text-anchor="middle" class="mono">checkpoint ← fsync</text>
+
+        <path class="flow-warn" d="M700 116 C660 160, 560 150, 520 190" marker-end="url(#arr)"/>
+        <rect class="box" x="404" y="192" width="150" height="52" rx="8"/>
+        <text x="479" y="213" text-anchor="middle">↻ transient (429 / 5xx)</text>
+        <text x="479" y="230" text-anchor="middle" class="tiny">backoff + jitter · ≤ 5 attempts</text>
+        <path class="flow-warn" d="M479 192 C489 158, 530 130, 610 106" opacity="0.7" marker-end="url(#arr)"/>
+        <text x="514" y="182" class="tiny">re-enqueue batch</text>
+
+        <path class="flow-bad" d="M826 116 C838 158, 834 205, 798 258" marker-end="url(#arr)"/>
+        <rect class="box" x="640" y="262" width="190" height="52" rx="8"/>
+        <text x="735" y="283" text-anchor="middle">✕ permanent reject</text>
+        <text x="735" y="300" text-anchor="middle" class="mono">rejected.log — never retried</text>
+
+        <!-- checkpoint file -->
+        <rect class="box" x="404" y="262" width="190" height="52" rx="8"/>
+        <text x="499" y="283" text-anchor="middle" class="mono">campaign.checkpoint</text>
+        <text x="499" y="300" text-anchor="middle" class="tiny">append-only · one line per batch</text>
+        <path class="flow-good" d="M660 232 C630 240, 615 255, 598 266" marker-end="url(#arr)"/>
+
+        <!-- memory note -->
+        <text x="10" y="200" class="dim">Memory stays flat:</text>
+        <text x="10" y="218" class="dim">O(concurrency × batch)</text>
+        <text x="10" y="236" class="dim">≈ 20,000 rows in RAM,</text>
+        <text x="10" y="254" class="dim">whether the list is 1M or 100M.</text>
+      </svg>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--good)"></i> success → durable record</span>
+        <span><i class="sw" style="background:var(--warning)"></i> transient → retried</span>
+        <span><i class="sw" style="background:var(--critical)"></i> permanent → logged, skipped</span>
+      </div>
+      <figcaption>The pipeline knows no provider — <code>Transport.sendBatch()</code> is the single seam.
+      Full prose: <em>docs/02-architecture.md</em>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ======================= 2. CRASH & RESUME ======================= -->
+  <section>
+    <h2>Crash &amp; resume — the checkpoint at work</h2>
+    <p class="note">Measured demo: the process is hard-killed (<code>exit 137</code>, no cleanup) after
+    ~400k sends. The rerun reads the checkpoint, skips the 400 completed batches, and finishes the
+    remaining 600. Final checkpoint: 1,000 unique indices, zero duplicates.</p>
+    <figure>
+      <svg viewBox="0 0 840 240" role="img" aria-label="Two timeline bars: run one reaches 40 percent then crashes; run two skips the first 40 percent and completes the rest">
+        <defs>
+          <pattern id="hatch" width="7" height="7" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+            <rect width="7" height="7" fill="var(--skip)" opacity="0.35"/>
+            <line x1="0" y1="0" x2="0" y2="7" stroke="var(--skip)" stroke-width="2.4"/>
+          </pattern>
+        </defs>
+
+        <!-- Run 1 -->
+        <text x="10" y="46">Run 1</text>
+        <text x="10" y="63" class="tiny">pnpm send --crash-after 400000</text>
+        <rect x="150" y="34" width="640" height="22" rx="5" fill="var(--grid)"/>
+        <rect x="150" y="34" width="256" height="22" rx="5" fill="var(--series-1)"/>
+        <rect x="402" y="34" width="2"  height="22" fill="var(--surface)"/>
+        <text x="278" y="49" text-anchor="middle" fill="#fff" style="font-size:11.5px">400 batches sent + checkpointed</text>
+        <!-- crash marker -->
+        <line x1="406" y1="22" x2="406" y2="68" stroke="var(--critical)" stroke-width="2"/>
+        <text x="414" y="30" class="dim" style="fill:var(--critical)">✕ hard crash (kill −9 equivalent) at ~40%</text>
+
+        <!-- checkpoint file between runs -->
+        <rect class="box" x="150" y="92" width="256" height="40" rx="8"/>
+        <text x="278" y="109" text-anchor="middle" class="mono">campaign.checkpoint</text>
+        <text x="278" y="124" text-anchor="middle" class="tiny">400 fsync'd batch indices survive</text>
+        <path class="flow" d="M278 58 V90" marker-end="url(#arr)"/>
+        <path class="flow" d="M278 132 V162" marker-end="url(#arr)"/>
+
+        <!-- Run 2 -->
+        <text x="10" y="182">Run 2</text>
+        <text x="10" y="199" class="tiny">pnpm send  ·  4.6s</text>
+        <rect x="150" y="168" width="640" height="22" rx="5" fill="var(--grid)"/>
+        <rect x="150" y="168" width="256" height="22" rx="5" fill="url(#hatch)"/>
+        <rect x="408" y="168" width="382" height="22" fill="var(--series-1)"/>
+        <rect x="782" y="168" width="8" height="22" rx="5" fill="var(--series-1)"/>
+        <rect x="406" y="168" width="2" height="22" fill="var(--surface)"/>
+        <text x="278" y="183" text-anchor="middle" class="dim" style="font-size:11.5px">400 batches skipped — read, not resent</text>
+        <text x="598" y="183" text-anchor="middle" fill="#fff" style="font-size:11.5px">600 batches sent this run</text>
+
+        <text x="150" y="222" class="tiny">verified: tail -n +2 campaign.checkpoint | sort -n | uniq -d | wc -l  →  0</text>
+      </svg>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--series-1)"></i> sent in this run</span>
+        <span><i class="sw" style="background:repeating-linear-gradient(45deg,var(--skip) 0 2px,transparent 2px 6px)"></i> skipped via checkpoint</span>
+        <span><i class="sw" style="background:var(--critical)"></i> crash point</span>
+      </div>
+      <figcaption>The checkpoint is written <em>after</em> the provider accepts a batch and fsync'd
+      before anything else observes success — so the worst-case duplicate window is one batch,
+      never "everything since start". Full prose: <em>docs/03-reliability.md</em>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ======================= 3. FAILURE DECISION TREE ======================= -->
+  <section>
+    <h2>Every failure has one exit</h2>
+    <p class="note">The retry unit is the batch, matching the transport's atomicity. Classification
+    happens at the transport boundary — only it knows what a provider's status codes mean.</p>
+    <figure>
+      <svg viewBox="0 0 840 300" role="img" aria-label="Decision tree for send outcomes: success checkpoints, transient retries up to five times with jittered backoff, permanent rejects are logged, malformed requests stop the campaign">
+        <rect class="box-accent" x="330" y="14" width="180" height="46" rx="8"/>
+        <text x="420" y="42" text-anchor="middle" class="mono">sendBatch(batch)</text>
+
+        <path class="flow-good" d="M362 60 C300 92, 210 96, 150 118" marker-end="url(#arr)"/>
+        <path class="flow-warn" d="M420 60 V116" marker-end="url(#arr)"/>
+        <path class="flow-bad"  d="M478 60 C540 92, 630 96, 688 118" marker-end="url(#arr)"/>
+
+        <!-- success -->
+        <rect class="box" x="42" y="120" width="216" height="64" rx="8"/>
+        <text x="150" y="143" text-anchor="middle">✓ 2xx — provider accepted</text>
+        <text x="150" y="160" text-anchor="middle" class="tiny">markDone(index) → fsync</text>
+        <text x="150" y="175" text-anchor="middle" class="tiny">rejects within batch → rejected.log</text>
+
+        <!-- transient -->
+        <rect class="box" x="312" y="120" width="216" height="64" rx="8"/>
+        <text x="420" y="143" text-anchor="middle">↻ TransientError</text>
+        <text x="420" y="160" text-anchor="middle" class="tiny">429 · 5xx · network drop</text>
+        <text x="420" y="175" text-anchor="middle" class="tiny">nothing was sent — safe to retry</text>
+
+        <!-- non-retryable -->
+        <rect class="box" x="582" y="120" width="216" height="64" rx="8"/>
+        <text x="690" y="143" text-anchor="middle">✕ non-retryable 4xx</text>
+        <text x="690" y="160" text-anchor="middle" class="tiny">malformed request · bad auth</text>
+        <text x="690" y="175" text-anchor="middle" class="tiny">every batch would fail identically</text>
+
+        <!-- transient sub-branch -->
+        <path class="flow-warn" d="M380 184 C360 208, 330 214, 300 226" marker-end="url(#arr)"/>
+        <path class="flow-bad"  d="M460 184 C480 208, 510 214, 540 226" marker-end="url(#arr)"/>
+        <text x="252" y="210" text-anchor="end" class="tiny">5xx: attempt &lt; 5 · 429: within 60s</text>
+        <text x="548" y="210" class="tiny">budget exhausted</text>
+
+        <rect class="box" x="128" y="228" width="260" height="52" rx="8"/>
+        <text x="258" y="249" text-anchor="middle">429: Retry-After (60s time budget)</text>
+        <text x="258" y="266" text-anchor="middle" class="tiny">5xx: 250ms·2ⁿ × jitter, ≤5 attempts</text>
+        <path class="flow-warn" d="M258 228 C240 190, 280 100, 328 52" opacity="0.65" marker-end="url(#arr)"/>
+
+        <rect class="box" x="474" y="228" width="324" height="52" rx="8"/>
+        <text x="636" y="249" text-anchor="middle">stop loudly — checkpoint keeps all completed work</text>
+        <text x="636" y="266" text-anchor="middle" class="tiny">rerun resumes from exactly here: failure path = crash path</text>
+        <path class="flow-bad" d="M690 184 V226" marker-end="url(#arr)"/>
+      </svg>
+      <figcaption>Silently dropping batches would be the only failure worse than duplicates —
+      so malformed requests stop the campaign instead of being swallowed.</figcaption>
+    </figure>
+  </section>
+
+  <footer>
+    campaign-sender visual docs · <a href="./benchmarks.html">Next: Benchmarks &amp; bottleneck analysis →</a>
+  </footer>
+</main>
+</body>
+</html>

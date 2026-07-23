@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>campaign-sender — start here</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f9f9f7; --surface: #fcfcfb;
+    --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --grid: #e1e0d9; --baseline: #c3c2b7; --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6; --series-1-wash: rgba(42,120,214,0.10);
+    --series-2: #eb6834;
+    --good: #0ca30c; --good-text: #006300; --warning: #fab219; --critical: #d03b3b;
+    --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --paper: #0d0d0d; --surface: #1a1a19;
+      --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+      --grid: #2c2c2a; --baseline: #383835; --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5; --series-1-wash: rgba(57,135,229,0.14);
+      --series-2: #d95926;
+      --good-text: #0ca30c;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.6 var(--font-sans); }
+  main { max-width: 880px; margin: 0 auto; padding: 56px 24px 96px; }
+  a { color: var(--series-1); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--font-mono); font-size: 0.92em; }
+
+  header, section, footer { opacity: 0; transform: translateY(8px);
+    animation: enter 300ms var(--ease-out) forwards; }
+  section:nth-of-type(1) { animation-delay: 60ms; }
+  section:nth-of-type(2) { animation-delay: 120ms; }
+  section:nth-of-type(3) { animation-delay: 180ms; }
+  section:nth-of-type(4) { animation-delay: 240ms; }
+  footer { animation-delay: 300ms; }
+  @keyframes enter { to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    header, section, footer { animation: none; opacity: 1; transform: none; }
+  }
+
+  .crumb { font-size: 13px; color: var(--muted); margin-bottom: 14px;
+           font-family: var(--font-mono); }
+  h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .lede { margin: 0; color: var(--ink-2); max-width: 64ch; }
+  .quicknav { margin-top: 14px; font-size: 13px; color: var(--muted);
+              font-family: var(--font-mono); }
+  section { margin-top: 48px; }
+  h2 { font-size: 18px; font-weight: 650; margin: 0 0 6px; }
+  .note { margin: 0 0 18px; color: var(--ink-2); max-width: 64ch; }
+
+  /* hero animation */
+  .hero-anim { margin-top: 24px; }
+  .anim-bar { height: 8px; background: var(--grid); border-radius: 4px;
+              overflow: hidden; margin-top: 14px; }
+  .anim-fill { height: 100%; width: 0%; background: var(--series-1); border-radius: 4px; }
+  .anim-fill.is-done { background: var(--good); }
+  .anim-pct { margin-top: 5px; font-size: 12.5px; color: var(--muted);
+              font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+              text-align: right; }
+  .anim-pct .done { color: var(--good-text); font-weight: 600; }
+
+  /* guide-me callout */
+  .guideme { background: var(--series-1-wash); border: 1px solid var(--series-1);
+             border-radius: 8px; padding: 12px 16px; margin-bottom: 12px;
+             color: var(--ink-2); font-size: 14px; max-width: none; }
+  .guideme .gm-cmd { font-family: var(--font-mono); font-weight: 600;
+                     color: var(--series-1); }
+
+  /* step list */
+  .steps { margin: 0; padding: 0; list-style: none; counter-reset: step;
+           background: var(--surface); border: 1px solid var(--border);
+           border-radius: 12px; padding: 8px 24px; }
+  .steps > li { padding: 14px 0; counter-increment: step; }
+  .steps > li + li { border-top: 1px solid var(--grid); }
+  .steps > li::before { content: counter(step); font-family: var(--font-mono);
+    font-size: 12.5px; color: var(--series-1); display: inline-block; width: 1.6em; }
+  .steps .what { font-weight: 600; }
+  .steps pre { margin: 8px 0 6px 1.6em; background: var(--paper);
+               border: 1px solid var(--grid); border-radius: 8px; padding: 10px 14px;
+               font: 12.5px/1.6 var(--font-mono); color: var(--ink); overflow-x: auto; }
+  .steps .expect { margin: 0 0 0 1.6em; font-size: 13px; color: var(--muted);
+                   max-width: 64ch; }
+  .steps .expect .ok { color: var(--good-text); font-family: var(--font-mono); }
+
+  /* map list */
+  .maplist { margin: 0; padding: 0; list-style: none;
+             background: var(--surface); border: 1px solid var(--border);
+             border-radius: 12px; padding: 4px 24px; }
+  .maplist li { padding: 9px 0; border-top: 1px solid var(--grid);
+                display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .maplist li:first-child { border-top: none; }
+  .maplist .f { font-family: var(--font-mono); font-size: 13px; flex: 0 1 auto;
+                min-width: 0; overflow-wrap: anywhere; }
+  .maplist .why { font-size: 13px; color: var(--muted); }
+  .maplist .star { color: var(--series-1); font-family: var(--font-mono); }
+
+  /* workflow figure */
+  .figure { background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; padding: 24px; }
+  .fig-scroll { overflow-x: auto; }
+  .figure svg { display: block; width: 100%; min-width: 540px; max-width: 640px;
+                margin: 0 auto; height: auto; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px;
+            font-size: 13px; color: var(--ink-2); }
+  .legend .gl { font-family: var(--font-mono); }
+  .gl.good { color: var(--good-text); }
+  .gl.warn { color: var(--warning); }
+  .gl.skip { color: var(--muted); }
+  .fig-cap { margin-top: 8px; font-size: 13px; color: var(--muted); }
+
+  /* ledger */
+  .ledger { background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; padding: 8px 24px; margin-top: 12px; }
+  .row { display: flex; gap: 12px; padding: 11px 0; align-items: baseline; }
+  .row + .row { border-top: 1px solid var(--grid); }
+  .row .gl { font-family: var(--font-mono); flex: none; width: 1.2em; }
+  .row .k { color: var(--ink); font-weight: 600; }
+  .row .d { color: var(--ink-2); }
+  .row .d code { color: var(--ink-2); }
+
+  footer { margin-top: 56px; font-size: 13px; color: var(--muted); }
+
+  @media (max-width: 520px) {
+    main { padding: 40px 16px 64px; }
+    h1 { font-size: 22px; }
+    .figure { padding: 16px; }
+    .steps, .ledger { padding: 4px 16px; }
+    .maplist { padding: 4px 16px; }
+    .guideme { padding: 10px 14px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="crumb">campaign-sender · submission home</div>
+    <h1>Start here</h1>
+    <p class="lede">This page is the front door. Everything the brief asks for lives in
+      this folder: the working code (<code>src/</code>), the complete AI conversations
+      rendered as clickable transcripts (<code>transcript/</code>), the docs and
+      benchmarks behind every number. Below: how to run it, what to test step by step,
+      and what my usual workflow adds that this task didn't need. Dry-run only — no real
+      recipient ever receives anything.</p>
+    <div class="quicknav">↓ <a href="#run">run it</a> · <a href="#test">what to test</a> ·
+      <a href="#map">what's in the folder</a> · <a href="#workflow">how I work with AI</a></div>
+
+    <div class="figure hero-anim" aria-hidden="false">
+      <div class="fig-scroll"><svg id="animsvg" viewBox="0 0 600 128" role="img"
+           aria-label="Animated flow: recipients.csv streams through the pipeline into the ESP, which fans out delivery">
+        <defs>
+          <marker id="harr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+          <!-- flow rails -->
+          <line x1="122" y1="64" x2="186" y2="64" stroke="var(--grid)" stroke-width="1.5"/>
+          <line x1="334" y1="64" x2="396" y2="64" stroke="var(--grid)" stroke-width="1.5"/>
+          <g id="fan" stroke="var(--grid)" stroke-width="1">
+            <line x1="484" y1="64" x2="574" y2="16"/>
+            <line x1="484" y1="64" x2="576" y2="35"/>
+            <line x1="484" y1="64" x2="578" y2="54"/>
+            <line x1="484" y1="64" x2="578" y2="74"/>
+            <line x1="484" y1="64" x2="576" y2="93"/>
+            <line x1="484" y1="64" x2="574" y2="112"/>
+          </g>
+          <!-- boxes -->
+          <rect x="12" y="46" width="110" height="36" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="67" y="68" text-anchor="middle" font-size="11" fill="var(--ink)">recipients.csv</text>
+          <text x="67" y="98" text-anchor="middle" font-size="10" fill="var(--muted)">streamed, never loaded</text>
+          <rect x="186" y="46" width="148" height="36" rx="8" fill="var(--series-1-wash)" stroke="var(--series-1)"/>
+          <text x="260" y="68" text-anchor="middle" font-size="11" fill="var(--ink)">campaign-sender</text>
+          <text x="260" y="98" text-anchor="middle" font-size="10" fill="var(--muted)">semaphore · token bucket · checkpoint</text>
+          <rect x="396" y="46" width="88" height="36" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="440" y="68" text-anchor="middle" font-size="11" fill="var(--ink)">ESP</text>
+          <text x="440" y="98" text-anchor="middle" font-size="10" fill="var(--muted)">merges + fans out</text>
+          <!-- fan endpoints -->
+          <g id="ends" fill="var(--baseline)">
+            <circle cx="578" cy="16" r="3"/><circle cx="580" cy="35" r="3"/>
+            <circle cx="582" cy="54" r="3"/><circle cx="582" cy="74" r="3"/>
+            <circle cx="580" cy="93" r="3"/><circle cx="578" cy="112" r="3"/>
+          </g>
+          <!-- batch dots (pooled, driven by JS) -->
+          <g id="dots"></g>
+        </g>
+      </svg></div>
+      <div class="anim-bar"><div class="anim-fill" id="animfill"></div></div>
+      <div class="anim-pct" id="animpct">0.0% of 1,000,000</div>
+      <div class="fig-cap">The run, in shape: batches of 1,000 stream through the two
+        gates into the ESP's fan-out — each dot is one batch, orange dots are 429s
+        re-crossing after <code>Retry-After</code>. ~135k emails/s until every recipient
+        is accounted for, then it starts over.</div>
+    </div>
+  </header>
+
+  <section id="run">
+    <h2>Run it</h2>
+    <p class="note">Needs Node ≥ 20 and pnpm (<code>corepack enable</code> gets you pnpm).
+      Zero runtime dependencies — install pulls only the dev toolchain.</p>
+    <div class="guideme"><span class="gm-cmd">/guide-me</span> — using Claude Code? The
+      repo ships this command (<code>.claude/commands/guide-me.md</code>): open Claude
+      Code in the folder and run it for an interactive tour that walks every step below,
+      runs the demos, and interprets your machine's actual numbers instead of reciting
+      the README's. Everything that follows is the manual version of the same route.</div>
+    <ol class="steps">
+      <li><span class="what">Install.</span>
+        <pre>pnpm install</pre>
+      </li>
+      <li><span class="what">Tests first</span> — they're what make every number below trustworthy.
+        <pre>pnpm test</pre>
+        <p class="expect"><span class="ok">✓</span> 15/15 in ~2s: checkpoint durability,
+          retry classification, semaphore bound, and two end-to-end exactly-once runs.</p>
+      </li>
+      <li><span class="what">Generate the list.</span> 1,000,000 synthetic recipients, ~40MB CSV.
+        <pre>pnpm generate</pre>
+      </li>
+      <li><span class="what">Send the campaign</span> — and open
+        <code>http://localhost:3210</code> while it runs for the live dashboard.
+        <pre>pnpm send</pre>
+        <p class="expect"><span class="ok">✓</span> ~7s wall clock, ~140k emails/s, and
+          the accounting line sums to exactly 1,000,000 — every recipient, exactly once.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="test">
+    <h2>What to test, step by step</h2>
+    <p class="note">Three demos, in order of importance — each one exercises a claim the
+      README makes (all covered by <code>/guide-me</code> too).</p>
+    <ol class="steps">
+      <li><span class="what">Crash mid-campaign, resume without duplicates.</span> The core
+        promise: duplicates are worse than slowness.
+        <pre>pnpm send --crash-after 400000
+pnpm send</pre>
+        <p class="expect">The first run dies hard at ~400k sends (a simulated
+          <code>kill&nbsp;-9</code>, no graceful shutdown). The rerun prints
+          <span class="ok">"400 of 1000 batches already sent — they will be skipped"</span>
+          and finishes the rest: zero duplicates, at most one batch per in-flight slot
+          re-sent. <code>campaign.checkpoint</code> (~4KB) is the entire mechanism.</p>
+      </li>
+      <li><span class="what">Why rate ≠ concurrency.</span> Run against a simulated
+        50&nbsp;req/s provider quota, first with no client-side limiter, then with one.
+        <pre>pnpm send --sim-quota 50
+pnpm send --sim-quota 50 --rate 50</pre>
+        <p class="expect">Without <code>--rate</code>: a wall of 429s — the retry
+          machinery becomes your flow control. With <code>--rate 50</code>: pinned
+          steady at the quota with a <span class="ok">handful of 429s</span> from jitter
+          at the boundary. Same wall clock; very different citizenship.</p>
+      </li>
+      <li><span class="what">Find the scaling walls.</span> Two-regime concurrency sweep
+        with p50/p95/p99.
+        <pre>pnpm sweep</pre>
+        <p class="expect">Unlimited regime: scaling bends where the client CPU (CSV
+          parsing + request building) becomes the ceiling — never the network. Quota
+          regime: past saturation, throughput pins and the <em>median</em> latency
+          collapses ~7× — extra concurrency is pure downside.</p>
+      </li>
+      <li><span class="what">Optional — real TLS instead of the mock.</span>
+        <pre>pnpm exec tsx scripts/bench-tls.ts</pre>
+        <p class="expect">The real <code>EspTransport</code> through real HTTPS against a
+          local server — the bench that validated the fsync conclusion under genuine
+          crypto load.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="map">
+    <h2>What's in the folder</h2>
+    <p class="note">The brief asks for two things: the code, and all of the prompts. The
+      starred lines are the prompts — start there.</p>
+    <ul class="maplist">
+      <li><span class="star">★</span><a class="f" href="transcript/01-session-scoping-and-build.html">transcript/01-session-scoping-and-build.html</a>
+        <span class="why">the full conversation: scoping → build → review → packaging</span></li>
+      <li><span class="star">★</span><a class="f" href="transcript/02-session-guide-tour.html">transcript/02-session-guide-tour.html</a>
+        <span class="why">second session: re-verifying the delivered repo on my machine</span></li>
+      <li><span class="star">&nbsp;</span><a class="f" href="README.md">README.md</a>
+        <span class="why">the ninety-second map of the whole project</span></li>
+      <li><span class="star">&nbsp;</span><a class="f" href="docs/visual/architecture.html">docs/visual/architecture.html</a>
+        <span class="why">system flow, crash-resume timeline, failure tree</span></li>
+      <li><span class="star">&nbsp;</span><a class="f" href="docs/visual/benchmarks.html">docs/visual/benchmarks.html</a>
+        <span class="why">stat tiles, throughput ramp, the sweep</span></li>
+      <li><span class="star">&nbsp;</span><span class="f">docs/01–06 · *.md</span>
+        <span class="why">the depth: approaches, architecture, reliability, performance, sweep, security</span></li>
+      <li><span class="star">&nbsp;</span><span class="f">src/ · tests/ · scripts/</span>
+        <span class="why">~500 lines of pipeline, 15 tests, the sweep + TLS bench harnesses</span></li>
+    </ul>
+  </section>
+
+  <section id="workflow">
+    <h2>How I usually work with AI — and what I skipped here</h2>
+    <p class="note">This take-home is a compressed version of the loop I run on real
+      projects. The full loop, what ran here, and what a real project would get in
+      addition:</p>
+    <div class="figure">
+      <div class="fig-scroll">
+      <svg viewBox="0 0 600 216" role="img" aria-label="Working loop in two rows: frame, context, plan, implement, then verify, review, ship">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <g font-family="system-ui, -apple-system, sans-serif">
+          <rect x="10" y="22" width="120" height="42" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="70" y="40" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Frame</text>
+          <text x="70" y="55" text-anchor="middle" font-size="10" fill="var(--good-text)" font-family="ui-monospace, monospace">✓ done</text>
+          <text x="70" y="82" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">goals · objectives</text>
+          <text x="70" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">trade-offs first</text>
+          <line x1="130" y1="43" x2="152" y2="43" stroke="var(--baseline)" stroke-width="1.5" marker-end="url(#arr)"/>
+          <rect x="162" y="22" width="120" height="42" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="222" y="40" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Context</text>
+          <text x="222" y="55" text-anchor="middle" font-size="10" fill="var(--good-text)" font-family="ui-monospace, monospace">✓ done</text>
+          <text x="222" y="82" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">md for the AI</text>
+          <text x="222" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">html for me</text>
+          <line x1="282" y1="43" x2="304" y2="43" stroke="var(--baseline)" stroke-width="1.5" marker-end="url(#arr)"/>
+          <rect x="314" y="22" width="120" height="42" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="374" y="40" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Plan</text>
+          <text x="374" y="55" text-anchor="middle" font-size="10" fill="var(--warning)" font-family="ui-monospace, monospace">↻ adapted</text>
+          <text x="374" y="82" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">plan mode</text>
+          <text x="374" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">openspec propose</text>
+          <line x1="434" y1="43" x2="456" y2="43" stroke="var(--baseline)" stroke-width="1.5" marker-end="url(#arr)"/>
+          <rect x="466" y="22" width="120" height="42" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="526" y="40" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Implement</text>
+          <text x="526" y="55" text-anchor="middle" font-size="10" fill="var(--good-text)" font-family="ui-monospace, monospace">✓ done</text>
+          <text x="526" y="82" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">code follows</text>
+          <text x="526" y="96" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">the agreed plan</text>
+          <path d="M 526 64 L 526 110 L 146 110 L 146 122" fill="none" stroke="var(--baseline)" stroke-width="1.5" marker-end="url(#arr)"/>
+          <rect x="86" y="130" width="120" height="42" rx="8" fill="var(--surface)" stroke="var(--baseline)"/>
+          <text x="146" y="148" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Verify</text>
+          <text x="146" y="163" text-anchor="middle" font-size="10" fill="var(--good-text)" font-family="ui-monospace, monospace">✓ done</text>
+          <text x="146" y="190" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">agent tests · e2e</text>
+          <text x="146" y="204" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">stress + metrics</text>
+          <line x1="206" y1="151" x2="228" y2="151" stroke="var(--baseline)" stroke-width="1.5" marker-end="url(#arr)"/>
+          <rect x="238" y="130" width="120" height="42" rx="8" fill="var(--series-1-wash)" stroke="var(--series-1)"/>
+          <text x="298" y="148" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Review</text>
+          <text x="298" y="163" text-anchor="middle" font-size="10" fill="var(--warning)" font-family="ui-monospace, monospace">↻ adapted</text>
+          <text x="298" y="190" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">PR · mermaid · shots</text>
+          <text x="298" y="204" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">BE · FE · arch · sec</text>
+          <line x1="358" y1="151" x2="380" y2="151" stroke="var(--baseline)" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.7" marker-end="url(#arr)"/>
+          <rect x="390" y="130" width="120" height="42" rx="8" fill="var(--surface)" stroke="var(--baseline)" stroke-dasharray="4 4"/>
+          <text x="450" y="148" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--muted)">Ship</text>
+          <text x="450" y="163" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="ui-monospace, monospace">✕ out of scope</text>
+          <text x="450" y="190" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">deploy</text>
+          <text x="450" y="204" text-anchor="middle" font-size="10.5" fill="var(--muted)" font-family="ui-monospace, monospace">openspec archive</text>
+        </g>
+      </svg>
+      </div>
+      <div class="legend">
+        <span><span class="gl good">✓</span>&nbsp;applied here</span>
+        <span><span class="gl warn">↻</span>&nbsp;adapted to the task</span>
+        <span><span class="gl skip">✕</span>&nbsp;deliberately skipped</span>
+      </div>
+      <div class="fig-cap">The one accented box is the habit I keep even under time
+        pressure: nothing ships on my own read alone.</div>
+    </div>
+    <div class="ledger">
+      <div class="row"><span class="gl good">✓</span><span class="d">
+        <span class="k">Goals, objectives, trade-offs before code.</span>
+        Turn 1 of session 1 is exactly this: five approaches, each with its real
+        bottleneck named, and decision points asked — not assumed — before a line existed.</span></div>
+      <div class="row"><span class="gl good">✓</span><span class="d">
+        <span class="k">Everything visualized, twice.</span>
+        Markdown (<code>docs/01–06</code>) as the AI-readable context layer; HTML
+        (<code>docs/visual/</code>, the transcript pages, this page) as the layer I
+        actually read. Same facts, two audiences.</span></div>
+      <div class="row"><span class="gl warn">↻</span><span class="d">
+        <span class="k">Plan mode + OpenSpec explore/propose.</span>
+        Planning happened and the build waited for sign-off — but in-conversation rather
+        than as OpenSpec artifacts. A single-task assignment doesn't need cross-task
+        context storage; on a real project every task gets an OpenSpec explore/propose so
+        progress and context survive beyond one conversation.</span></div>
+      <div class="row"><span class="gl warn">↻</span><span class="d">
+        <span class="k">Prototype, diagrams, big picture, double-check.</span>
+        The architecture was agreed in prose before code; the diagrams that on a real
+        project would precede implementation were produced immediately after, as the
+        visual docs.</span></div>
+      <div class="row"><span class="gl good">✓</span><span class="d">
+        <span class="k">Agent-generated tests, e2e included.</span>
+        15 tests, two of them end-to-end exactly-once accounting — and they caught two
+        real bugs before delivery (the torn checkpoint tail, the unflushed reject log).</span></div>
+      <div class="row"><span class="gl good">✓</span><span class="d">
+        <span class="k">Stress tests and a metrics report.</span>
+        Full-1M runs, a 5×5 re-baseline with spreads, a TLS transfer-validity bench, and
+        the two-regime concurrency sweep with p50/p95/p99 — written up in
+        <code>docs/04</code> and <code>docs/05</code>.</span></div>
+      <div class="row"><span class="gl warn">↻</span><span class="d">
+        <span class="k">PR summary with mermaid flows and browser screenshots.</span>
+        On a real project the change lands as a PR with full mermaid flow diagrams and
+        agent-browser screenshots. An email submission has no PR to open — the README
+        serves as that map, the diagrams live in the visual docs, and every page was
+        render-checked through headless-browser screenshots before delivery.</span></div>
+      <div class="row"><span class="gl warn">↻</span><span class="d">
+        <span class="k">Stronger-model review with per-domain skills.</span>
+        My normal last gate on real projects: senior-BE skill on the backend, senior-FE
+        on the front, architecture on the whole, security last for vulnerabilities. Here
+        the security pass ran in-session (<code>docs/06</code>: three fixes, named audit
+        gaps) and design skills built the visual layer; the full four-skill pass is what
+        I'd run before any real deploy.</span></div>
+      <div class="row"><span class="gl skip">✕</span><span class="d">
+        <span class="k">Deploy, then archive the spec.</span>
+        Out of scope by the brief itself: dry-run only, no real recipients, nothing to
+        deploy. On a real project the loop ends with the deploy and
+        <code>openspec archive</code> closing the task.</span></div>
+    </div>
+  </section>
+
+  <footer>campaign-sender · submission home ·
+    <a href="transcript/01-session-scoping-and-build.html">session 1</a> ·
+    <a href="transcript/02-session-guide-tour.html">session 2</a> ·
+    dry-run only — no real recipients</footer>
+</main>
+<script>
+(function () {
+  var svg = document.getElementById("animsvg");
+  var dotsG = document.getElementById("dots");
+  var fill = document.getElementById("animfill");
+  var pct = document.getElementById("animpct");
+  var ends = document.querySelectorAll("#ends circle");
+  var TOTAL = 1000000, RATE = 135000, DURATION = TOTAL / RATE; // ~7.4s
+  var fmt = function (n) { return Math.floor(n).toLocaleString("en-US"); };
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) { // static completed state, no motion
+    fill.style.width = "100%"; fill.className = "anim-fill is-done";
+    pct.innerHTML = '<span class="done">✓ complete</span> — 1,000,000 processed in 7.4s';
+    return;
+  }
+
+  var NS = "http://www.w3.org/2000/svg";
+  var ENDXY = [[578,16],[580,35],[582,54],[582,74],[580,93],[578,112]];
+  var pool = [];
+  function makeDot() {
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("r", "3.2");
+    c.style.display = "none";
+    dotsG.appendChild(c);
+    var d = { el: c, active: false, x: 0, dir: 1, retry: false, bounced: false,
+              phase: 0, fanT: 0, fanEnd: 0 };
+    pool.push(d);
+    return d;
+  }
+  for (var i = 0; i < 26; i++) makeDot();
+
+  var sent = 0, done = false, holdUntil = 0, lastSpawn = 0, prev = null;
+  var X0 = 122, X_PIPE_L = 186, X_PIPE_R = 334, X_ESP_L = 396, X_ESP_R = 484;
+  var SPEED = 330; // px/s along the rail
+  var FAN_TIME = 0.28;
+
+  function spawn(now) {
+    var d = null;
+    for (var i = 0; i < pool.length; i++) if (!pool[i].active) { d = pool[i]; break; }
+    if (!d) return;
+    d.active = true; d.x = X0; d.dir = 1; d.phase = 0; d.fanT = 0;
+    d.retry = Math.random() < 0.06; d.bounced = false;
+    d.fanEnd = Math.floor(Math.random() * ENDXY.length);
+    d.el.style.display = "";
+    d.el.setAttribute("fill", "var(--series-1)");
+  }
+
+  function step(now) {
+    if (prev == null) prev = now;
+    var dt = Math.min((now - prev) / 1000, 0.05);
+    prev = now;
+
+    if (!done) {
+      sent = Math.min(TOTAL, sent + RATE * dt * (0.9 + Math.random() * 0.2));
+      var p = sent / TOTAL * 100;
+      fill.style.width = p + "%";
+      pct.textContent = p.toFixed(1) + "% of 1,000,000 · ~135k emails/s";
+      if (sent >= TOTAL) {
+        done = true; holdUntil = now + 3000;
+        fill.className = "anim-fill is-done";
+        pct.innerHTML = '<span class="done">✓ complete</span> — 1,000,000 processed in ' +
+          DURATION.toFixed(1) + "s · 0 duplicates";
+      }
+      if (now - lastSpawn > 85) { lastSpawn = now; spawn(now); }
+    } else if (now > holdUntil) {
+      sent = 0; done = false; fill.className = "anim-fill";
+    }
+
+    for (var i = 0; i < pool.length; i++) {
+      var d = pool[i];
+      if (!d.active) continue;
+      if (d.phase === 0) { // on the rail
+        d.x += SPEED * dt * d.dir;
+        if (d.dir === 1 && d.x >= X_ESP_L && d.retry && !d.bounced) {
+          d.bounced = true; d.dir = -1;
+          d.el.setAttribute("fill", "var(--series-2)");
+        }
+        if (d.dir === -1 && d.x <= X_PIPE_R) {
+          d.dir = 1; d.el.setAttribute("fill", "var(--series-1)");
+        }
+        if (d.x >= X_ESP_R) { d.phase = 1; d.fanT = 0; }
+        // hide while inside a box
+        var inBox = (d.x > X_PIPE_L && d.x < X_PIPE_R) || (d.x > X_ESP_L && d.x < X_ESP_R);
+        d.el.style.opacity = inBox ? "0" : "1";
+        d.el.setAttribute("cx", d.x); d.el.setAttribute("cy", 64);
+      } else { // fanning out
+        d.fanT += dt / FAN_TIME;
+        var e = ENDXY[d.fanEnd];
+        var t = Math.min(1, d.fanT);
+        d.el.style.opacity = "1";
+        d.el.setAttribute("cx", X_ESP_R + (e[0] - X_ESP_R) * t);
+        d.el.setAttribute("cy", 64 + (e[1] - 64) * t);
+        if (t >= 1) {
+          d.active = false; d.el.style.display = "none";
+          var end = ends[d.fanEnd];
+          end.setAttribute("fill", "var(--good)");
+          (function (endEl) {
+            setTimeout(function () { endEl.setAttribute("fill", "var(--baseline)"); }, 220);
+          })(end);
+        }
+      }
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>
